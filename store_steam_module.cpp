@@ -23,6 +23,7 @@ namespace {
 constexpr nx::string_view PUMP_SYSTEM = "store_steam.pump";
 const nx::log::Category log_store_steam = nx::log::category("store_steam");
 
+#if !defined(NX_BUILD_SHIPPING)
 /// Steam checks for this file in the process's current working directory
 /// when SteamAPI_Init() is called outside the Steam client (local/dev runs);
 /// written from the configured app_id so a developer only maintains one
@@ -37,6 +38,7 @@ void write_steam_appid_file(const u32 app_id) {
               ".");
   }
 }
+#endif
 
 constexpr nxe::ModuleService PROVIDED_SERVICES[] = {
     {.id = store::kCoreService, .version = {1, 0, 0}},
@@ -99,7 +101,11 @@ public:
     if (const std::optional<ServiceConfig> config =
             load_project_config(*ctx.async_io());
         config.has_value()) {
+#if !defined(NX_BUILD_SHIPPING)
+      // Shipping runs through the Steam client, which names the app; the file
+      // would let the game start outside it.
       write_steam_appid_file(config->app_id);
+#endif
       m_initialized = SteamAPI_Init();
       if (m_initialized)
         nx::logi(log_store_steam, "attached, App ID {}", config->app_id);
