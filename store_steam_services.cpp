@@ -163,21 +163,25 @@ bool SteamCloudSaves::write(const nx::string_view key,
                             static_cast<int32>(value.size()));
 }
 
-nx::string SteamCloudSaves::read(const nx::string_view key) const {
+bool SteamCloudSaves::request_read(const nx::string_view key) {
   ISteamRemoteStorage *const storage = SteamRemoteStorage();
   if (storage == nullptr)
-    return {};
-  const nx::string name(key);
-  const int32 size = storage->GetFileSize(name.c_str());
-  if (size <= 0)
-    return {};
-  nx::string out;
-  out.resize(static_cast<usize>(size));
-  const int32 read = storage->FileRead(name.c_str(), out.data(), size);
-  if (read <= 0)
-    return {};
-  out.resize(static_cast<usize>(read));
-  return out;
+    return false;
+  m_read = {.key = nx::string(key)};
+  const char *const name = m_read.key.c_str();
+  if (!storage->FileExists(name)) {
+    m_read.status = store::CloudReadStatus::Missing;
+    return true;
+  }
+  const int32 size = storage->GetFileSize(name);
+  m_read.value.resize(static_cast<usize>(size > 0 ? size : 0));
+  const int32 read =
+      size > 0 ? storage->FileRead(name, m_read.value.data(), size) : 0;
+  m_read.status = read == size ? store::CloudReadStatus::Found
+                               : store::CloudReadStatus::Failed;
+  if (m_read.status != store::CloudReadStatus::Found)
+    m_read.value = nx::string{};
+  return true;
 }
 
 bool SteamCloudSaves::exists(const nx::string_view key) const {

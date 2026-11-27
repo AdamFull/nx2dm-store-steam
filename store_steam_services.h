@@ -47,7 +47,10 @@ public:
 class SteamCloudSaves final : public store::StoreCloudSaves {
 public:
   bool write(nx::string_view key, nx::string_view value) override;
-  [[nodiscard]] nx::string read(nx::string_view key) const override;
+  bool request_read(nx::string_view key) override;
+  [[nodiscard]] const store::CloudRead &last_read() const override {
+    return m_read;
+  }
   [[nodiscard]] bool exists(nx::string_view key) const override;
   bool remove(nx::string_view key) override;
   [[nodiscard]] nx::vector<nx::string> keys() const override;
@@ -56,6 +59,8 @@ public:
 
 private:
   [[nodiscard]] std::pair<u64, u64> quota() const;
+
+  store::CloudRead m_read;
 };
 
 class SteamPresence final : public store::StorePresence {
