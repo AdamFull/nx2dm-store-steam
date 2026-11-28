@@ -126,6 +126,7 @@ public:
   void on_detach(nxe::ModuleContext &) override {
     if (m_initialized)
       SteamAPI_Shutdown();
+    m_initialized = false;
   }
 
 private:
