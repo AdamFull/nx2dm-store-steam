@@ -55,6 +55,7 @@ public:
     nxe::ModuleDescriptor out{};
     out.id = "store_steam";
     out.version = {1, 0, 0};
+    out.editing = nxe::ModuleEditing::Idle;
     out.provided_services = PROVIDED_SERVICES;
     // Steamworks is Windows/Linux/macOS only - no mobile, no console.
     out.platforms = nxe::ModulePlatform::Windows | nxe::ModulePlatform::Linux |
