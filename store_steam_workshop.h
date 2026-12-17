@@ -58,6 +58,7 @@ private:
   void on_submit_item_update(SubmitItemUpdateResult_t *result, bool io_failure);
   void on_subscribe_result(RemoteStorageSubscribePublishedFileResult_t *result,
                             bool io_failure);
+  bool track_subscription(SteamAPICall_t call);
   [[nodiscard]] std::pair<u64, u64> download_progress(u64 file_id) const;
 
   CCallResult<SteamWorkshop, CreateItemResult_t> m_create_item_result;

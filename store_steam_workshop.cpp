@@ -21,6 +21,11 @@ bool SteamWorkshop::publish(const nx::string_view title,
   m_published_file_id = 0;
   const SteamAPICall_t call =
       ugc->CreateItem(utils->GetAppID(), k_EWorkshopFileTypeCommunity);
+  if (call == k_uAPICallInvalid) {
+    m_publish_pending = false;
+    m_publish_error = "Steam did not start creating the item";
+    return false;
+  }
   m_create_item_result.Set(call, this, &SteamWorkshop::on_create_item);
   return true;
 }
@@ -46,12 +51,24 @@ void SteamWorkshop::on_create_item(CreateItemResult_t *const result,
   }
   const UGCUpdateHandle_t handle =
       ugc->StartItemUpdate(utils->GetAppID(), result->m_nPublishedFileId);
+  if (handle == k_UGCUpdateHandleInvalid) {
+    m_publish_pending = false;
+    m_publish_error = nx::format("Steam would not update item {}, made empty",
+                                 m_published_file_id);
+    return;
+  }
   ugc->SetItemTitle(handle, m_publish_title.c_str());
   ugc->SetItemDescription(handle, m_publish_description.c_str());
   ugc->SetItemContent(handle, m_publish_content_folder.c_str());
   if (!m_publish_preview_file.empty())
     ugc->SetItemPreview(handle, m_publish_preview_file.c_str());
   const SteamAPICall_t call = ugc->SubmitItemUpdate(handle, "");
+  if (call == k_uAPICallInvalid) {
+    m_publish_pending = false;
+    m_publish_error = nx::format("Steam did not submit item {}, made empty",
+                                 m_published_file_id);
+    return;
+  }
   m_submit_update_result.Set(call, this, &SteamWorkshop::on_submit_item_update);
 }
 
@@ -67,24 +84,27 @@ void SteamWorkshop::on_submit_item_update(SubmitItemUpdateResult_t *const result
 
 bool SteamWorkshop::subscribe(const u64 file_id) {
   ISteamUGC *const ugc = SteamUGC();
-  if (ugc == nullptr)
+  if (ugc == nullptr || m_subscribe_pending)
     return false;
-  m_subscribe_pending = true;
-  m_subscribe_error.clear();
-  const SteamAPICall_t call =
-      ugc->SubscribeItem(static_cast<PublishedFileId_t>(file_id));
-  m_subscribe_result.Set(call, this, &SteamWorkshop::on_subscribe_result);
-  return true;
+  return track_subscription(
+      ugc->SubscribeItem(static_cast<PublishedFileId_t>(file_id)));
 }
 
 bool SteamWorkshop::unsubscribe(const u64 file_id) {
   ISteamUGC *const ugc = SteamUGC();
-  if (ugc == nullptr)
+  if (ugc == nullptr || m_subscribe_pending)
     return false;
+  return track_subscription(
+      ugc->UnsubscribeItem(static_cast<PublishedFileId_t>(file_id)));
+}
+
+bool SteamWorkshop::track_subscription(const SteamAPICall_t call) {
+  if (call == k_uAPICallInvalid) {
+    m_subscribe_error = "Steam did not start the call";
+    return false;
+  }
   m_subscribe_pending = true;
   m_subscribe_error.clear();
-  const SteamAPICall_t call =
-      ugc->UnsubscribeItem(static_cast<PublishedFileId_t>(file_id));
   m_subscribe_result.Set(call, this, &SteamWorkshop::on_subscribe_result);
   return true;
 }

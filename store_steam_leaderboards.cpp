@@ -5,17 +5,19 @@ namespace nxm::store_steam {
 bool SteamLeaderboards::find(const nx::string_view name,
                              const bool create_if_missing) {
   ISteamUserStats *const stats = SteamUserStats();
-  if (stats == nullptr)
+  if (stats == nullptr || m_find_pending)
     return false;
   const nx::string leaderboard_name(name);
-  m_find_pending = true;
-  m_leaderboard = 0;
   const SteamAPICall_t call =
       create_if_missing
           ? stats->FindOrCreateLeaderboard(leaderboard_name.c_str(),
                                            k_ELeaderboardSortMethodDescending,
                                            k_ELeaderboardDisplayTypeNumeric)
           : stats->FindLeaderboard(leaderboard_name.c_str());
+  if (call == k_uAPICallInvalid)
+    return false;
+  m_find_pending = true;
+  m_leaderboard = 0;
   m_find_result.Set(call, this, &SteamLeaderboards::on_find);
   return true;
 }
@@ -29,13 +31,15 @@ void SteamLeaderboards::on_find(LeaderboardFindResult_t *const result,
 
 bool SteamLeaderboards::upload_score(const i32 score) {
   ISteamUserStats *const stats = SteamUserStats();
-  if (stats == nullptr || m_leaderboard == 0)
+  if (stats == nullptr || m_leaderboard == 0 || m_upload_pending)
     return false;
-  m_upload_pending = true;
-  m_upload_succeeded = false;
   const SteamAPICall_t call = stats->UploadLeaderboardScore(
       m_leaderboard, k_ELeaderboardUploadScoreMethodForceUpdate, score,
       nullptr, 0);
+  if (call == k_uAPICallInvalid)
+    return false;
+  m_upload_pending = true;
+  m_upload_succeeded = false;
   m_upload_result.Set(call, this, &SteamLeaderboards::on_upload);
   return true;
 }
@@ -48,12 +52,14 @@ void SteamLeaderboards::on_upload(LeaderboardScoreUploaded_t *const result,
 
 bool SteamLeaderboards::download(const int range_start, const int range_end) {
   ISteamUserStats *const stats = SteamUserStats();
-  if (stats == nullptr || m_leaderboard == 0)
+  if (stats == nullptr || m_leaderboard == 0 || m_download_pending)
+    return false;
+  const SteamAPICall_t call = stats->DownloadLeaderboardEntries(
+      m_leaderboard, k_ELeaderboardDataRequestGlobal, range_start, range_end);
+  if (call == k_uAPICallInvalid)
     return false;
   m_download_pending = true;
   m_entries.clear();
-  const SteamAPICall_t call = stats->DownloadLeaderboardEntries(
-      m_leaderboard, k_ELeaderboardDataRequestGlobal, range_start, range_end);
   m_download_result.Set(call, this, &SteamLeaderboards::on_download);
   return true;
 }
