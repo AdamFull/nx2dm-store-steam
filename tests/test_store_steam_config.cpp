@@ -108,6 +108,20 @@ TEST_CASE("store_steam config: a non-numeric app_id is refused") {
   nx::vfs::unmount(mount);
 }
 
+TEST_CASE("store_steam config: an app_id past 32 bits is refused, not wrapped") {
+  const VfsScope scope;
+  REQUIRE(scope.initialized);
+  nx::vfs::MemoryDevice *const memory = nx::vfs::make_memory_device();
+  REQUIRE(memory != nullptr);
+  memory->add("/config/store_steam.ini",
+              as_bytes("[store_steam]\napp_id = 4294967297\n"));
+  const nx::vfs::MountId mount = nx::vfs::mount("/", memory);
+
+  CHECK_FALSE(load_project_config(test_io()).has_value());
+
+  nx::vfs::unmount(mount);
+}
+
 TEST_CASE("store_steam config: malformed ini does not crash") {
   const VfsScope scope;
   REQUIRE(scope.initialized);

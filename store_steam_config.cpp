@@ -2,24 +2,12 @@
 
 #include "core/foundation/diagnostics/log.h"
 #include "core/foundation/serialization/async_documents.h"
+#include "store/store_id.h"
 
 namespace nxm::store_steam {
 namespace {
 
 const nx::log::Category log_store_steam = nx::log::category("store_steam");
-
-[[nodiscard]] bool parse_u32(const nx::string_view text, u32 &out) noexcept {
-  if (text.empty())
-    return false;
-  u32 value = 0;
-  for (const char c : text) {
-    if (c < '0' || c > '9')
-      return false;
-    value = value * 10 + static_cast<u32>(c - '0');
-  }
-  out = value;
-  return true;
-}
 
 } // namespace
 
@@ -46,7 +34,7 @@ std::optional<ServiceConfig> load_project_config(nx::vfs::AsyncIoService &io,
   }
 
   ServiceConfig config;
-  if (!parse_u32(app_id_text->view(), config.app_id)) {
+  if (!nxm::store::parse_id(app_id_text->view(), config.app_id)) {
     nx::logw(log_store_steam,
               "config: '{}' [store_steam] app_id '{}' is not a positive integer",
               path, *app_id_text);

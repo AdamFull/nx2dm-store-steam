@@ -3,26 +3,11 @@
 #include "core/foundation/strings/base64.h"
 
 #include "core/foundation/strings/format.h"
+#include "store/store_id.h"
 
 #include <utility>
 
 namespace nxm::store_steam {
-namespace {
-
-[[nodiscard]] bool parse_app_id(const nx::string_view text, AppId_t &out) {
-  if (text.empty())
-    return false;
-  u32 value = 0;
-  for (const char c : text) {
-    if (c < '0' || c > '9')
-      return false;
-    value = value * 10 + static_cast<u32>(c - '0');
-  }
-  out = static_cast<AppId_t>(value);
-  return true;
-}
-
-}
 
 // -- SteamCore --------------------------------------------------------
 
@@ -33,7 +18,7 @@ bool SteamCore::is_owned(const nx::string_view dlc_id) const {
   if (dlc_id.empty())
     return apps->BIsSubscribed();
   AppId_t app_id = 0;
-  return parse_app_id(dlc_id, app_id) &&
+  return nxm::store::parse_id(dlc_id, app_id) &&
          (apps->BIsSubscribedApp(app_id) || apps->BIsDlcInstalled(app_id));
 }
 
@@ -87,7 +72,7 @@ nx::vector<store::StoreProduct> SteamIap::products() const {
 bool SteamIap::purchase(const nx::string_view product_id) {
   ISteamFriends *const friends = SteamFriends();
   AppId_t app_id = 0;
-  if (friends == nullptr || !parse_app_id(product_id, app_id))
+  if (friends == nullptr || !nxm::store::parse_id(product_id, app_id))
     return false;
   friends->ActivateGameOverlayToStore(app_id, k_EOverlayToStoreFlag_None);
   return true;
